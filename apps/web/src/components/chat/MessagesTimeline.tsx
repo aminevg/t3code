@@ -1879,7 +1879,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     </TimelineListFooter>
   );
 
-
   const statusPortal =
     statusHost && docked
       ? createPortal(

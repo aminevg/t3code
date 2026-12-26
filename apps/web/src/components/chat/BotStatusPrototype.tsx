@@ -4,12 +4,12 @@ import { RegistryContext } from "@effect/atom-react";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   CommandId,
-  ORCHESTRATION_V2_WS_METHODS as rpc,
-  ProviderInstanceId,
   ThreadId,
   type EnvironmentId,
   type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS as rpc } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Option from "effect/Option";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";

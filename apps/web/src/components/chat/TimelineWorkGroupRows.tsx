@@ -525,9 +525,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
   const label =
-    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-    row.label ??
-    gt`Thinking`;
+    (providerStartingLabel === null ? null : m(providerStartingLabel)) ?? row.label ?? gt`Thinking`;
   const activity = (
     <LiveActivityRow
       label={label}
