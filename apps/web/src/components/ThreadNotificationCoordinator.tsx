@@ -1,3 +1,4 @@
+import { isBotStatusThread } from "./botStatusThreads";
 import { getMessages, msg, mSource } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import {
@@ -388,6 +389,9 @@ export function startThreadNotifications(
     const delegatedUnderParent = registry.get(environmentThreadShells.delegatedUnderParentAtom);
     const changed: Array<[NotificationState | undefined, NotificationState]> = [];
     for (const rawThread of threads) {
+      // Bot helpers cancel their own permission requests. Skip both input and
+      // completion alerts before the notification gate can announce a hidden row.
+      if (isBotStatusThread(rawThread.id)) continue;
       const sideChat = rawThread.lineage.sideChat === true;
       if (
         !sideChat &&

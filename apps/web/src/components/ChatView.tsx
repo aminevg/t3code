@@ -1007,6 +1007,7 @@ export default function ChatView(props: ChatViewProps) {
   ] = useState<Record<string, boolean>>({});
   const legendListRef = useRef<LegendListRef | null>(null);
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
+  const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
   const [composerTimelineInset, setComposerTimelineInset] = useState(0);
   const composerTimelineInsetRef = useRef(0);
@@ -4316,6 +4317,7 @@ export default function ChatView(props: ChatViewProps) {
             >
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadTimeline
+                  statusHost={statusHost}
                   turnNavigationRef={turnNavigationRef}
                   pendingApprovals={pendingApprovals}
                   heldApprovalRequestIds={heldApprovalRequestIds}
@@ -4495,6 +4497,12 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {/* Preserve the existing theme's scope for the animated working indicator. */}
+                    <div
+                      className="messages-timeline-scroll"
+                      data-bot-dock=""
+                      ref={setStatusHost}
+                    />
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
                       onOpenThread={onOpenRelatedThreadStable}

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -18,6 +19,7 @@ import {
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
+import { useBotStatus } from "./BotStatusPrototype";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
@@ -119,7 +121,6 @@ import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
-  liveAnswerPreview,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
@@ -207,11 +208,13 @@ const TIMELINE_LIST_FADE_HEADER = (
   <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
 );
 function TimelineListFooter({
+  compact,
   composerInset,
   onGrow,
   status,
   children,
 }: {
+  readonly compact: boolean;
   readonly composerInset: number;
   readonly onGrow: (() => void) | undefined;
   readonly status: ReactNode;
@@ -232,12 +235,12 @@ function TimelineListFooter({
   return (
     <div>
       <div ref={contentRef}>{children}</div>
-      <div className="relative min-h-4 overflow-clip">
+      <div className={cn("relative overflow-clip", !compact && "min-h-4")}>
         {status === null ? null : (
           <div className="pointer-events-none absolute inset-x-0 top-0">{status}</div>
         )}
         <div aria-hidden style={{ height: composerInset }} />
-        <div aria-hidden className="h-3 sm:h-4" />
+        <div aria-hidden className={compact ? "h-1" : "h-3 sm:h-4"} />
       </div>
     </div>
   );
@@ -272,6 +275,7 @@ export interface MessagesTimelineHistoryControls {
 }
 
 interface MessagesTimelineProps {
+  statusHost?: HTMLDivElement | null;
   pendingApprovals?: ReadonlyArray<PendingApproval>;
   heldApprovalRequestIds?: ReadonlySet<string> | undefined;
   respondingRequestIds?: TimelineRowSharedState["respondingRequestIds"];
@@ -421,6 +425,7 @@ export function MessagesTimeline(props: MessagesTimelineProps) {
 }
 
 const ConversationTimeline = memo(function ConversationTimeline({
+  statusHost,
   pendingApprovals = EMPTY_PENDING_APPROVALS,
   heldApprovalRequestIds,
   respondingRequestIds = EMPTY_RESPONDING_REQUEST_IDS,
@@ -777,7 +782,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  // The composer stack measures its own height and reserves space in the list.
+  const docked = statusHost ? rawRows.find((row) => row.kind === "working") : undefined;
+  const rows = useStableRows(
+    docked ? rawRows.filter((row) => row !== docked) : rawRows,
+    listIdentityKey,
+  );
   // A long turn can page its user message out; that thread opens at the end like any other.
   const anchorLastUserMessage =
     openAtLastUserMessage &&
@@ -1487,6 +1497,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .map((approval) => [approval.requestId, approval]),
   );
   const sharedState: TimelineRowSharedState = {
+    aboveStatusId: docked ? (rows.at(-1)?.id ?? null) : null,
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     canOperateThread,
@@ -1538,7 +1549,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const compactionAwaitingRow =
     isCompacting &&
-    !rows.some(
+    !rawRows.some(
       (row) =>
         (row.kind === "context-compaction" && row.active) ||
         (row.kind === "working" && row.compacting),
@@ -1560,8 +1571,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
     providerStartingLabel,
     providerStarting,
     latestRunId: latestRun?.runId ?? null,
-    liveAnswerPreview:
-      isWorking && toolCallVisibility === "zen" ? liveAnswerPreview(timelineEntries) : null,
+    botStatus: useBotStatus(
+      activeThreadEnvironmentId,
+      citationThreadRef?.threadId ?? null,
+      isWorking &&
+        canOperateThread &&
+        !awaitingUser &&
+        !isPreparingWorktree &&
+        !compactionAwaitingRow &&
+        !latestRun?.turnEnded
+        ? (runningRunId ?? latestRun?.runId ?? null)
+        : null,
+      timelineEntries,
+    ),
   };
   // Mounted in both the empty and filled timeline so a thread's first turn
   // starts from a baseline instead of a fresh, silent region.
@@ -1830,6 +1852,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const timelineListFooter = (
     <TimelineListFooter
+      compact={docked !== undefined && footerStatus === null}
       composerInset={anchoredEndSpace ? 0 : contentInsetEndAdjustment}
       onGrow={onFooterGrow}
       status={footerStatus}
@@ -1852,10 +1875,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
     </TimelineListFooter>
   );
 
+
+  const statusPortal =
+    statusHost && docked
+      ? createPortal(
+          <TimelineRowCtx value={sharedState}>
+            <TimelineRowActivityCtx value={activityState}>
+              <div data-timeline-row-kind="working">
+                <WorkingTimelineRow row={docked} />
+              </div>
+            </TimelineRowActivityCtx>
+          </TimelineRowCtx>,
+          statusHost,
+        )
+      : null;
   if (showsEmptyState) {
     return (
       <>
         {activityAnnouncer}
+        {statusPortal}
         <div
           className="relative flex h-full min-h-0 items-center justify-center ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
           data-timeline-loading={hideEmptyPlaceholder ? "true" : undefined}
@@ -1890,6 +1928,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   return (
     <TooltipProvider>
       {activityAnnouncer}
+      {statusPortal}
       <MarkdownFindContext value={findActive}>
         <TimelineRowActivityCtx value={activityState}>
           <TooltipScrollDismissArea
@@ -2134,6 +2173,7 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
+  const { aboveStatusId } = use(TimelineRowCtx);
   const isExpandedToolGroup = row.kind === "work" && row.isExpandedToolGroup;
   const isWorkLogEvent =
     row.kind === "event" &&
@@ -2157,7 +2197,8 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
             ? "pb-1.5"
             : row.kind === "message" && row.groupedWithNext
               ? "pb-1"
-              : (row.kind === "message" &&
+              : row.id === aboveStatusId ||
+                  (row.kind === "message" &&
                     row.message.role === "assistant" &&
                     !row.showAssistantMeta) ||
                   row.kind === "worktree-setup" ||

@@ -1,3 +1,5 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import "./BotStatus.css";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   type WorkEntryIconName,
@@ -400,8 +402,8 @@ export function WorkDisclosure({
 }
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
-  const { onToggleWorkGroup } = use(TimelineRowCtx);
-  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
+  const { onToggleWorkGroup, activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, botStatus } =
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
@@ -409,20 +411,29 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <T>Setting up worktree…</T>
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
-  ) : row.createdAt ? (
-    <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
-    </T>
   ) : (
-    <T>Working...</T>
+    <span data-bot-status="">
+      <span data-bot-status-label="">{botStatus}</span>
+      {row.createdAt ? (
+        <span
+          data-bot-status-time=""
+          ref={tickTextContent((now) => {
+            const minutes = Math.floor(
+              (toServerClock(activeThreadEnvironmentId, now) - Date.parse(row.createdAt!)) / 60000,
+            );
+            return minutes >= 1 ? " · " + minutes + "m" : "";
+          }, true)}
+        />
+      ) : null}
+    </span>
   );
   const agents = row.agents;
   return (
-    <div className="border-b border-border/60 pb-2 pt-1 select-none">
+    <div className="pb-2 pt-1">
       <div
         className={cn(
           "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",
-          agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
+          agents ? "min-h-6 items-center" : "h-6 items-center px-1",
         )}
       >
         {agents ? (
@@ -435,7 +446,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         ) : (
           <span
             ref={shimmer ? observeVisibleAnimation : undefined}
-            className="relative shrink-0 overflow-hidden whitespace-nowrap"
+            className="relative min-w-0 overflow-hidden whitespace-nowrap"
           >
             {label}
             {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
@@ -507,20 +518,14 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
-  const {
-    isCompacting,
-    isPreparingWorktree,
-    liveAnswerPreview,
-    providerStartingLabel,
-    providerStarting,
-  } = use(TimelineRowActivityCtx);
+  const { isCompacting, isPreparingWorktree, providerStartingLabel, providerStarting } =
+    use(TimelineRowActivityCtx);
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
   const label =
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
-    liveAnswerPreview ??
     gt`Thinking`;
   const activity = (
     <LiveActivityRow

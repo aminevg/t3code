@@ -47,7 +47,6 @@ import {
   workEntriesViewedImages,
   type ToolGroupSummaryKind,
   type ViewedImage,
-  liveThoughtLine,
   workEntryHiddenByToolCallVisibility,
   workEntryIsFoldableTrailingActivity,
 } from "@t3tools/client-runtime/work-log/presentation";
@@ -1822,23 +1821,6 @@ function deriveInFlightSteerAnswerIds(entries: ReadonlyArray<TimelineEntry>): Re
   return ids;
 }
 
-export function liveAnswerPreview(entries: ReadonlyArray<TimelineEntry>): string | null {
-  const boundary = lastResponseBoundaryIndex(entries);
-  for (let index = entries.length - 1; index > boundary; index -= 1) {
-    const entry = entries[index]!;
-    const text =
-      entry.kind === "message" && entry.message.role === "assistant"
-        ? entry.message.text
-        : entry.kind === "work" && entry.entry.itemType === "reasoning"
-          ? (entry.entry.detail ?? "")
-          : "";
-    if (!text) continue;
-    const line = liveThoughtLine(text);
-    if (line !== "") return line;
-  }
-  return null;
-}
-
 /** Reads entries before tool visibility filters them, so hidden newer parent work still counts. */
 function runningSubagentsAtRunTail(entries: ReadonlyArray<TimelineEntry>, runId: RunId): number {
   const items: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];
@@ -2984,12 +2966,13 @@ export function deriveMessagesTimelineRows(
               withoutSubagentDelegationRows(input.timelineEntries),
               unsettledRunId,
             );
-      nextRows.push({
-        kind: "thinking",
-        id: LIVE_ACTIVITY_ROW_ID,
-        createdAt: input.activeTurnStartedAt ?? null,
-        ...(waitingOn > 0 ? { label: waitingOnSubagentsLabel(waitingOn, resolve) } : {}),
-      });
+      if (input.toolCallVisibility !== "zen" || waitingOn > 0)
+        nextRows.push({
+          kind: "thinking",
+          id: LIVE_ACTIVITY_ROW_ID,
+          createdAt: input.activeTurnStartedAt ?? null,
+          ...(waitingOn > 0 ? { label: waitingOnSubagentsLabel(waitingOn, resolve) } : {}),
+        });
     }
   }
 

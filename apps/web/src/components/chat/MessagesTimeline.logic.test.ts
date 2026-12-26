@@ -33,7 +33,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
-  liveAnswerPreview,
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
   workEntryDisplayLabel,
@@ -1664,14 +1663,8 @@ describe("v2 run and attempt history", () => {
       "working-indicator-row",
       "steer",
       "answer",
-      "live-activity-row",
     ]);
-    expect(rows([user, step, passed], "zen", running)).toEqual([
-      "user",
-      "working-indicator-row",
-      "live-activity-row",
-    ]);
-    expect(liveAnswerPreview([user, step, passed])).toBe("step");
+    expect(rows([user, step, passed], "zen", running)).toEqual(["user", "working-indicator-row"]);
     expect(rows(turn, "zen", ended)).toEqual(["user", "final"]);
     const followUp = message("follow-up", "user", 30);
     expect(rows([...turn, followUp], "zen", ended)).toEqual([
@@ -1698,7 +1691,6 @@ describe("v2 run and attempt history", () => {
       "final",
       "wake",
       "working-indicator-row",
-      "live-activity-row",
     ]);
   });
   it("collapses only output from a superseded V2 attempt within the active logical run", () => {

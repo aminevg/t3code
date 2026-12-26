@@ -47,6 +47,7 @@ export interface TurnItemSource {
 }
 
 export interface TimelineRowSharedState {
+  aboveStatusId?: string | null;
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
@@ -126,7 +127,7 @@ export interface TimelineRowActivityState {
   providerStarting: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   latestRunId: RunId | null;
   backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
-  liveAnswerPreview: string | null;
+  botStatus: string;
 }
 
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);
