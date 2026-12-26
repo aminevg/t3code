@@ -309,20 +309,49 @@ export function useBotStatus(
       });
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- own the refresh timer only while this run is visible.
+  // The first prompt and the active-run snapshot can arrive in either order.
+  const hasPrompt =
+    key !== null &&
+    entries.findLast(
+      (row) =>
+        row.kind === "message" &&
+        row.message.runId === runId &&
+        row.message.role !== "system" &&
+        row.message.text.trim() !== "",
+    ) !== undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- synchronize the initial request and refresh timer to the active shell run.
   useEffect(() => {
-    if (!key) return;
+    if (!key || !hasPrompt) return;
     let current = true;
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const atom = environmentShell.stateValueAtom(environmentId);
+    const refresh = () => {
       void generate((label) => {
         if (current) setLast({ key, label });
       });
-    }, interval);
+    };
+    function begin() {
+      if (!current || timer !== undefined || document.hidden) return;
+      const shell = registry.get(atom);
+      if (shell.status !== "live" || Option.isNone(shell.snapshot)) return;
+      const parent = shell.snapshot.value.threads.find((t) => t.id === source);
+      if (!parent || parent.activeRunId !== runId || parent.pendingRuntimeRequest) return;
+      off();
+      document.removeEventListener("visibilitychange", begin);
+      timer = setInterval(refresh, interval);
+      refresh();
+    }
+    const off = registry.subscribe(atom, begin);
+    document.addEventListener("visibilitychange", begin);
+    // Allow React to dispose a provisional mount before spending a turn.
+    queueMicrotask(begin);
     return () => {
       current = false;
-      clearInterval(timer);
+      if (timer !== undefined) clearInterval(timer);
+      else off();
+      document.removeEventListener("visibilitychange", begin);
     };
-  }, [key]);
+  }, [key, hasPrompt, registry, environmentId, source, runId]);
 
   return key && last?.key === key && last.label ? last.label : gt`Working on it`;
 }

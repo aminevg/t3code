@@ -62,3 +62,20 @@
 [data-bot-dock] [data-timeline-row-kind="working"] > div > div::before {
   zoom: 1.18;
 }
+
+/* The composer is outside the transcript. Drive Ember's original face-to-dots
+   transition directly, using the same pseudo-element and theme keyframes. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-bot-dock] [data-timeline-row-kind="working"] > [data-bot-typing] > div::before {
+    --ember-face: 0px;
+    --ember-middle: 5px;
+    --ember-fill: 1;
+    --ember-sides: 1;
+    transition:
+      --ember-face 210ms cubic-bezier(0.45, 0, 0.34, 1),
+      --ember-middle 330ms cubic-bezier(0.34, 0.04, 0.16, 1),
+      --ember-fill 95ms ease-in,
+      --ember-sides 185ms 60ms ease-out;
+    animation: ember-type 1.05s 300ms ease-in-out infinite;
+  }
+}

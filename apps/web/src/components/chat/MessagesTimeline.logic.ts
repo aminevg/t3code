@@ -874,6 +874,23 @@ interface SupersededAttemptFold {
   readonly hiddenEntryIds: ReadonlySet<string>;
 }
 
+// Check the live items before Zen filters the conversation. Some providers
+// start an untagged stream and only identify the final answer at completion.
+export function isBotTyping(entries: readonly TimelineEntry[], runId: RunId | null): boolean {
+  if (!runId) return false;
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]!;
+    if (entry.kind !== "message" || entry.message.runId !== runId) continue;
+    if (entry.message.role !== "assistant" || !entry.message.streaming) return false;
+    const item = entry.projectedItem?.item;
+    return (
+      item?.type !== "assistant_message" ||
+      (item.delivery !== "async" && (item.phase === undefined || item.phase === "final_answer"))
+    );
+  }
+  return false;
+}
+
 // Only an explicit final phase proves a reply cut short by steering was an answer.
 function retainedAssistantReplyEntryIds(
   timelineEntries: ReadonlyArray<TimelineEntry>,

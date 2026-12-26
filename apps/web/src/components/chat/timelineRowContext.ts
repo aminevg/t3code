@@ -128,6 +128,7 @@ export interface TimelineRowActivityState {
   latestRunId: RunId | null;
   backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
   botStatus: string;
+  botTyping: boolean;
 }
 
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);

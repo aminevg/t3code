@@ -403,7 +403,8 @@ export function WorkDisclosure({
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
   const { onToggleWorkGroup, activeThreadEnvironmentId } = use(TimelineRowCtx);
-  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, botStatus } =
+  const gt = useGT();
+  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, botStatus, botTyping } =
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
@@ -413,8 +414,8 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <CompactingLabel createdAt={row.createdAt} />
   ) : (
     <span data-bot-status="">
-      <span data-bot-status-label="">{botStatus}</span>
-      {row.createdAt ? (
+      <span data-bot-status-label="">{botTyping ? gt`Typing...` : botStatus}</span>
+      {!botTyping && row.createdAt ? (
         <span
           data-bot-status-time=""
           ref={tickTextContent((now) => {
@@ -429,7 +430,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   );
   const agents = row.agents;
   return (
-    <div className="pb-2 pt-1">
+    <div className="pb-2 pt-1" data-bot-typing={botTyping && !shimmer ? "" : undefined}>
       <div
         className={cn(
           "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",

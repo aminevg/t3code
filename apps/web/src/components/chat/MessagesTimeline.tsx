@@ -115,6 +115,7 @@ import {
   resolveTimelineIsAtEnd,
   resolveTimelineMinimapHasPersistentGutter,
   resolveTimelineMinimapCurrentIndex,
+  isBotTyping,
   isTimelineMinimapTurnVisible,
   resolveTimelineMinimapVisibleRange,
   resolveTimelineMinimapHitStrip,
@@ -1561,7 +1562,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     latestRun?.startedAt != null
       ? worktreeSetup
       : null;
+  const botRunId = isWorking ? (runningRunId ?? latestRun?.runId ?? null) : null;
+  const botTyping = isBotTyping(timelineEntries, botRunId);
   const activityState: TimelineRowActivityState = {
+    botTyping,
     isWorking,
     isCompacting: compactionAwaitingRow,
     isRevertingCheckpoint,
@@ -1574,13 +1578,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     botStatus: useBotStatus(
       activeThreadEnvironmentId,
       citationThreadRef?.threadId ?? null,
-      isWorking &&
+      !botTyping &&
         canOperateThread &&
         !awaitingUser &&
         !isPreparingWorktree &&
         !compactionAwaitingRow &&
         !latestRun?.turnEnded
-        ? (runningRunId ?? latestRun?.runId ?? null)
+        ? botRunId
         : null,
       timelineEntries,
     ),

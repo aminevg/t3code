@@ -31,6 +31,7 @@ import {
 import type { TurnDiffSummary } from "../../types";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  isBotTyping,
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
   deriveMessagesTimelineRowsWithState,
@@ -38,6 +39,27 @@ import {
   workEntryDisplayLabel,
   workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
+
+describe("Bot typing state", () => {
+  it("recognizes a final stream before text, and skips commentary and unrelated runs", () => {
+    const { runId, visibleTurnItems } = makeStreamingTimelineFixture();
+    const last = visibleTurnItems.at(-1)!;
+    if (last.item.type !== "assistant_message") throw new Error("Expected assistant stream");
+    const stream = last.item;
+    const from = (patch: Partial<typeof stream>) =>
+      deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [{ ...last, item: { ...stream, ...patch } }],
+        optimisticMessages: [],
+      });
+    expect(isBotTyping(from({ phase: "final_answer" }), runId)).toBe(true);
+    expect(isBotTyping(from({}), runId)).toBe(true);
+    expect(isBotTyping(from({ phase: "commentary" }), runId)).toBe(false);
+    expect(isBotTyping(from({ phase: "partial_answer" }), runId)).toBe(false);
+    expect(isBotTyping(from({ delivery: "async" }), runId)).toBe(false);
+    expect(isBotTyping(from({ streaming: false }), runId)).toBe(false);
+    expect(isBotTyping(from({}), RunId.make("another"))).toBe(false);
+  });
+});
 
 describe("deriveMessagesTimelineRows", () => {
   it.each(["waiting"] as const)(
